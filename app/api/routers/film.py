@@ -37,3 +37,4 @@ def update_film(id: UUID, payload: FilmUpdateSchema, film_service: FilmService =
 @router.delete("/films/{id}")
 def delete_film(id: UUID, film_service: FilmService = Depends(get_film_service)):
     return film_service.delete_film(id=id)
+
