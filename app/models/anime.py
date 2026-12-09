@@ -8,7 +8,7 @@ class AnimeORM(Base):
     __tablename__="anime"
 
     anime_name: Mapped[str] = mapped_column(String(255))
-    anime_category: Mapped[str] = mapped_column()
+    category: Mapped[str] = mapped_column()
     watched: Mapped[bool] = mapped_column(default=False)
     
 

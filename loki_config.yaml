@@ -1,0 +1,6 @@
+
+
+
+volumes:
+  - ./loki_config.yaml:/etc/loki/local-config.yaml
+command: -config.file=/etc/loki/local-config.yaml

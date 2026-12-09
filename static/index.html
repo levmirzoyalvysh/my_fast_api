@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Фильмы — new_fast_api</title>
+<title>Фильмы и Аниме — new_fast_api</title>
 <style>
   :root {
     --bg: #0d1117;
@@ -96,6 +96,26 @@
   }
   .topbar .grow { flex: 1 1 260px; min-width: 220px; }
   .topbar input { font-family: ui-monospace, Consolas, monospace; }
+
+  /* ---------- Переключатель режимов ---------- */
+  .tabs {
+    display: inline-flex;
+    gap: 6px;
+    padding: 4px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    margin-bottom: 20px;
+  }
+  .tab {
+    background: transparent;
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 7px 20px;
+    font-weight: 600;
+  }
+  .tab:hover:not(.active) { background: var(--panel-2); color: var(--text); }
+  .tab.active { background: var(--btn); color: var(--btn-text); }
 
   .layout {
     display: grid;
@@ -254,7 +274,12 @@
   </a>
 </div>
 
-<h1>Фильмы</h1>
+<h1 id="page-title">Фильмы</h1>
+
+<div class="tabs" role="tablist" aria-label="Раздел">
+  <button class="tab active" type="button" data-mode="films" role="tab" aria-selected="true">Фильмы</button>
+  <button class="tab" type="button" data-mode="anime" role="tab" aria-selected="false">Аниме</button>
+</div>
 
 <div class="layout">
 
@@ -262,10 +287,10 @@
   <div class="stack">
 
     <div class="card">
-      <h2>Добавить фильм</h2>
+      <h2 id="form-title">Добавить фильм</h2>
       <form id="form-create">
         <div class="field">
-          <label for="f-name">Название</label>
+          <label for="f-name" id="f-name-label">Название</label>
           <input id="f-name" required maxlength="255" placeholder="Например: Интерстеллар">
         </div>
         <div class="field">
@@ -279,16 +304,16 @@
             <option value="true">Да</option>
           </select>
         </div>
-        <button type="submit" style="width:100%">Создать фильм</button>
+        <button type="submit" id="f-submit" style="width:100%">Создать фильм</button>
       </form>
     </div>
 
     <div class="card">
-      <h2>Категории</h2>
+      <h2 id="categories-title">Категории</h2>
       <div class="chips" id="chips">
         <div class="empty" style="width:100%">Загрузка…</div>
       </div>
-      <p class="hint">
+      <p class="hint" id="categories-hint">
         Клик по категории — фильтр <code>GET /films/category/{category}</code>.
         Повторный клик снимает фильтр.
       </p>
@@ -300,12 +325,12 @@
   <div class="card">
     <div class="list-head">
       <div>
-        <h2 style="margin:0">Список фильмов</h2>
+        <h2 style="margin:0" id="list-title">Список фильмов</h2>
         <div class="counter" id="counter">—</div>
       </div>
       <div id="filter-note" style="color:var(--muted); font-size:13px;"></div>
     </div>
-    <div class="films" id="films">
+    <div class="films" id="items">
       <div class="empty">Загрузка…</div>
     </div>
   </div>
@@ -326,23 +351,89 @@
 "use strict";
 
 /* ============================================================
-   Эндпоинты бэкенда (app/api/routers/film.py):
+   Эндпоинты бэкенда
 
-     GET    /categories                    -> ["Боевик", ...]
-     GET    /films                         -> [ {film_name, category, watched, id}, ... ]
-     GET    /films/category/{category}     -> [ ... ]
-     POST   /films                         -> {film_name, category, watched} -> film
-     PATCH  /films/{id}                    -> {watched} -> film
-     DELETE /films/{id}                    -> {"messege": "deleted"}
+   Фильмы (app/api/routers/film.py):
+     GET    /film_categories                  -> ["Боевик", ...]
+     GET    /films                            -> [ {film_name, category, watched, id}, ... ]
+     GET    /films/category/{category}        -> [ ... ]
+     POST   /films                            -> {film_name, category, watched} -> film
+     PATCH  /films/{id}                       -> {watched} -> film
+     DELETE /films/{id}                       -> {"messege": "deleted"}
+
+   Аниме (app/api/routers/anime.py):
+     GET    /anime_categories                 -> ["Экшен", ...]
+     GET    /anime                            -> [ {anime_name, category, watched, id}, ... ]
+     GET    /anime/category/{anime_category}  -> [ ... ]
+     POST   /anime                            -> {anime_name, category, watched} -> anime
+     PATCH  /anime/{anime_id}                 -> {watched} -> anime
+     DELETE /anime/{anime_id}                 -> {"massage": "Anime deleted"}
    ============================================================ */
 
 const $ = (id) => document.getElementById(id);
 
-const state = {
-  categories: [],
-  films: [],
-  activeCategory: null,
+/* Настройки режимов: у фильмов и аниме разные эндпоинты и разные имена полей. */
+const MODES = {
+  films: {
+    title: "Фильмы",
+    nameField: "film_name",
+    nameLabel: "Название",
+    namePlaceholder: "Например: Интерстеллар",
+    formTitle: "Добавить фильм",
+    submitText: "Создать фильм",
+    listTitle: "Список фильмов",
+    categoriesPath: "/film_categories",
+    listPath: "/films",
+    categoryPath: (category) => "/films/category/" + encodeURIComponent(category),
+    itemPath: (id) => "/films/" + id,
+    hint: 'Клик по категории — фильтр <code>GET /films/category/{category}</code>. Повторный клик снимает фильтр.',
+    emptyCategories: "Категорий нет",
+    emptyList: "Фильмов нет. Добавьте первый через форму слева.",
+    allNote: "Показаны все фильмы",
+    filterNote: (category) => `Фильтр: ${category}`,
+    emptyName: "Введите название фильма",
+    created: "Фильм добавлен",
+    deleted: "Фильм удалён",
+    confirmDelete: (name) => `Удалить фильм «${name}»?`,
+    watchedOn: "Отмечено как просмотренное",
+    watchedOff: "Отметка снята",
+  },
+  anime: {
+    title: "Аниме",
+    nameField: "anime_name",
+    nameLabel: "Название",
+    namePlaceholder: "Например: Атака титанов",
+    formTitle: "Добавить аниме",
+    submitText: "Создать аниме",
+    listTitle: "Список аниме",
+    categoriesPath: "/anime_categories",
+    listPath: "/anime",
+    categoryPath: (category) => "/anime/category/" + encodeURIComponent(category),
+    itemPath: (id) => "/anime/" + id,
+    hint: 'Клик по категории — фильтр <code>GET /anime/category/{anime_category}</code>. Повторный клик снимает фильтр.',
+    emptyCategories: "Категорий нет",
+    emptyList: "Аниме нет. Добавьте первое через форму слева.",
+    allNote: "Показано всё аниме",
+    filterNote: (category) => `Фильтр: ${category}`,
+    emptyName: "Введите название аниме",
+    created: "Аниме добавлено",
+    deleted: "Аниме удалено",
+    confirmDelete: (name) => `Удалить аниме «${name}»?`,
+    watchedOn: "Отмечено как просмотренное",
+    watchedOff: "Отметка снята",
+  },
 };
+
+const state = {
+  mode: "films",
+  categories: { films: [], anime: [] },
+  items: { films: [], anime: [] },
+  activeCategory: { films: null, anime: null },
+  categoriesLoaded: { films: false, anime: false },
+};
+
+const cfg = () => MODES[state.mode];
+const itemName = (item) => item[cfg().nameField] || item.film_name || item.anime_name || "—";
 
 /* ---------- утилиты ---------- */
 
@@ -422,23 +513,45 @@ async function api(method, path, body) {
 
 /* ---------- рендер ---------- */
 
+/** Применяет тексты и подписи активного режима к странице. */
+function renderMode() {
+  const c = cfg();
+  $("page-title").textContent = c.title;
+  document.title = c.title + " — new_fast_api";
+  $("form-title").textContent = c.formTitle;
+  $("f-name-label").textContent = c.nameLabel;
+  $("f-name").placeholder = c.namePlaceholder;
+  $("f-submit").textContent = c.submitText;
+  $("list-title").textContent = c.listTitle;
+  $("categories-hint").innerHTML = c.hint;
+
+  for (const tab of document.querySelectorAll(".tab")) {
+    const active = tab.dataset.mode === state.mode;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+  }
+}
+
 function renderCategories() {
+  const c = cfg();
   const box = $("chips");
   const select = $("f-category");
+  const categories = state.categories[state.mode];
+  const active = state.activeCategory[state.mode];
   const previous = select.value;
 
   box.innerHTML = "";
   select.innerHTML = "";
 
-  if (!state.categories.length) {
-    box.innerHTML = '<div class="empty" style="width:100%">Категорий нет</div>';
+  if (!categories.length) {
+    box.innerHTML = `<div class="empty" style="width:100%">${c.emptyCategories}</div>`;
     return;
   }
 
-  for (const category of state.categories) {
+  for (const category of categories) {
     const chip = document.createElement("button");
     chip.type = "button";
-    chip.className = "chip" + (state.activeCategory === category ? " active" : "");
+    chip.className = "chip" + (active === category ? " active" : "");
     chip.textContent = category;
     chip.addEventListener("click", () => toggleCategory(category));
     box.appendChild(chip);
@@ -449,46 +562,48 @@ function renderCategories() {
     select.appendChild(option);
   }
 
-  if (previous && state.categories.includes(previous)) {
+  if (previous && categories.includes(previous)) {
     select.value = previous;
   }
 }
 
-function renderFilms() {
-  const box = $("films");
+function renderItems() {
+  const c = cfg();
+  const box = $("items");
   const counter = $("counter");
+  const items = state.items[state.mode];
 
   box.innerHTML = "";
 
-  const watched = state.films.filter((f) => f.watched).length;
-  counter.textContent = `Всего: ${state.films.length} · просмотрено: ${watched}`;
+  const watched = items.filter((item) => item.watched).length;
+  counter.textContent = `Всего: ${items.length} · просмотрено: ${watched}`;
 
-  if (!state.films.length) {
-    box.innerHTML = '<div class="empty">Фильмов нет. Добавьте первый через форму слева.</div>';
+  if (!items.length) {
+    box.innerHTML = `<div class="empty">${c.emptyList}</div>`;
     return;
   }
 
-  for (const film of state.films) {
+  for (const item of items) {
     const row = document.createElement("div");
-    row.className = "film" + (film.watched ? " watched" : "");
+    row.className = "film" + (item.watched ? " watched" : "");
 
     const main = document.createElement("div");
     main.className = "film-main";
 
     const name = document.createElement("div");
     name.className = "film-name";
-    name.textContent = film.film_name;
+    name.textContent = itemName(item);
 
     const badge = document.createElement("span");
-    badge.className = "badge " + (film.watched ? "yes" : "no");
-    badge.textContent = film.watched ? "просмотрен" : "не просмотрен";
+    badge.className = "badge " + (item.watched ? "yes" : "no");
+    badge.textContent = item.watched ? "просмотрен" : "не просмотрен";
     name.appendChild(badge);
 
     const meta = document.createElement("div");
     meta.className = "film-meta";
-    meta.textContent = film.category + " · ";
+    meta.textContent = item.category + " · ";
     const code = document.createElement("code");
-    code.textContent = film.id;
+    code.textContent = item.id;
     meta.appendChild(code);
 
     main.append(name, meta);
@@ -498,15 +613,15 @@ function renderFilms() {
 
     const toggle = document.createElement("button");
     toggle.type = "button";
-    toggle.className = "small" + (film.watched ? " ghost" : "");
-    toggle.textContent = film.watched ? "Снять отметку" : "Просмотрен";
-    toggle.addEventListener("click", () => patchFilm(film, !film.watched));
+    toggle.className = "small" + (item.watched ? " ghost" : "");
+    toggle.textContent = item.watched ? "Снять отметку" : "Просмотрен";
+    toggle.addEventListener("click", () => patchItem(item, !item.watched));
 
     const del = document.createElement("button");
     del.type = "button";
     del.className = "small danger";
     del.textContent = "Удалить";
-    del.addEventListener("click", () => deleteFilm(film));
+    del.addEventListener("click", () => deleteItem(item));
 
     actions.append(toggle, del);
     row.append(main, actions);
@@ -515,50 +630,82 @@ function renderFilms() {
 }
 
 function renderFilterNote() {
-  $("filter-note").textContent = state.activeCategory
-    ? `Фильтр: ${state.activeCategory}`
-    : "Показаны все фильмы";
+  const c = cfg();
+  const active = state.activeCategory[state.mode];
+  $("filter-note").textContent = active ? c.filterNote(active) : c.allNote;
 }
 
 /* ---------- действия ---------- */
 
 async function loadCategories() {
-  const data = await api("GET", "/categories");
-  state.categories = Array.isArray(data) ? data : [];
+  const mode = state.mode;
+  const c = cfg();
+  const data = await api("GET", c.categoriesPath);
+  if (mode !== state.mode) return;
+  state.categories[mode] = Array.isArray(data) ? data : [];
+  state.categoriesLoaded[mode] = true;
   renderCategories();
 }
 
-async function loadFilms() {
-  const path = state.activeCategory
-    ? "/films/category/" + encodeURIComponent(state.activeCategory)
-    : "/films";
+async function loadItems() {
+  const mode = state.mode;
+  const c = cfg();
+  const active = state.activeCategory[mode];
+  const path = active ? c.categoryPath(active) : c.listPath;
   const data = await api("GET", path);
-  state.films = Array.isArray(data) ? data : [];
-  renderFilms();
+  if (mode !== state.mode) return;
+  state.items[mode] = Array.isArray(data) ? data : [];
+  renderItems();
   renderFilterNote();
 }
 
 async function toggleCategory(category) {
-  state.activeCategory = state.activeCategory === category ? null : category;
+  state.activeCategory[state.mode] =
+    state.activeCategory[state.mode] === category ? null : category;
   renderCategories();
   try {
-    await loadFilms();
+    await loadItems();
   } catch (error) {
     toast(error.message, true);
   }
 }
 
-async function createFilm(event) {
+async function switchMode(next) {
+  if (!MODES[next] || next === state.mode) return;
+
+  state.mode = next;
+  renderMode();
+  renderCategories();
+  renderItems();
+  renderFilterNote();
+
+  if (!state.categoriesLoaded[next]) {
+    try {
+      await loadCategories();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+  try {
+    await loadItems();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function createItem(event) {
   event.preventDefault();
 
+  const c = cfg();
+  const name = $("f-name").value.trim();
   const payload = {
-    film_name: $("f-name").value.trim(),
     category: $("f-category").value,
     watched: $("f-watched").value === "true",
   };
+  payload[c.nameField] = name;
 
-  if (!payload.film_name) {
-    toast("Введите название фильма", true);
+  if (!name) {
+    toast(c.emptyName, true);
     return;
   }
   if (!payload.category) {
@@ -566,13 +713,13 @@ async function createFilm(event) {
     return;
   }
 
-  const submit = event.target.querySelector('button[type="submit"]');
+  const submit = $("f-submit");
   submit.disabled = true;
   try {
-    await api("POST", "/films", payload);
+    await api("POST", c.listPath, payload);
     $("f-name").value = "";
-    toast("Фильм добавлен");
-    await loadFilms();
+    toast(c.created);
+    await loadItems();
   } catch (error) {
     toast(error.message, true);
   } finally {
@@ -580,23 +727,25 @@ async function createFilm(event) {
   }
 }
 
-async function patchFilm(film, watched) {
+async function patchItem(item, watched) {
+  const c = cfg();
   try {
-    await api("PATCH", "/films/" + film.id, { watched });
-    toast(watched ? "Отмечено как просмотренное" : "Отметка снята");
-    await loadFilms();
+    await api("PATCH", c.itemPath(item.id), { watched });
+    toast(watched ? c.watchedOn : c.watchedOff);
+    await loadItems();
   } catch (error) {
     toast(error.message, true);
   }
 }
 
-async function deleteFilm(film) {
-  if (!confirm(`Удалить «${film.film_name}»?`)) return;
+async function deleteItem(item) {
+  const c = cfg();
+  if (!confirm(c.confirmDelete(itemName(item)))) return;
 
   try {
-    await api("DELETE", "/films/" + film.id);
-    toast("Фильм удалён");
-    await loadFilms();
+    await api("DELETE", c.itemPath(item.id));
+    toast(c.deleted);
+    await loadItems();
   } catch (error) {
     toast(error.message, true);
   }
@@ -609,7 +758,7 @@ async function refreshAll() {
     toast(error.message, true);
   }
   try {
-    await loadFilms();
+    await loadItems();
   } catch (error) {
     toast(error.message, true);
   }
@@ -617,14 +766,19 @@ async function refreshAll() {
 
 /* ---------- инициализация ---------- */
 
-$("form-create").addEventListener("submit", createFilm);
+for (const tab of document.querySelectorAll(".tab")) {
+  tab.addEventListener("click", () => switchMode(tab.dataset.mode));
+}
+$("form-create").addEventListener("submit", createItem);
 $("btn-refresh").addEventListener("click", refreshAll);
 $("btn-clear-log").addEventListener("click", () => { $("log-body").innerHTML = ""; });
 $("base").addEventListener("change", () => {
   $("lnk-docs").href = baseUrl() + "/docs";
+  state.categoriesLoaded = { films: false, anime: false };
   refreshAll();
 });
 
+renderMode();
 refreshAll();
 </script>
 </body>

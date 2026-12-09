@@ -5,17 +5,19 @@ from app.services.film import FilmService
 from app.api.dependencies import get_film_service
 from app.schemas.films import FilmCreateSchema, FilmUpdateSchema
 from app.core.categories import CATEGORIES
+from app.metrics import FILM_ENDPOINT_REQUESTS
 
 router = APIRouter()
 
 
-@router.get("/categories")
+@router.get("/film_categories")
 def read_categories():
     return CATEGORIES
    
 
 @router.get("/films")
 def list_films(film_service: FilmService = Depends(get_film_service)):
+    FILM_ENDPOINT_REQUESTS.labels(endpoint="/films").inc()
     return film_service.get_all_films()
     
     
