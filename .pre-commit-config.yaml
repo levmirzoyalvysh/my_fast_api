@@ -1,0 +1,40 @@
+# requirements.txt у тебя в UTF-16 — текстовые хуки его попортят
+exclude: ^requirements\.txt$
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=crlf]
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: debug-statements
+      - id: detect-private-key
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.0
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.13.0
+    hooks:
+      - id: mypy
+        args: [--config-file=pyproject.toml]
+        additional_dependencies:
+          - fastapi==0.143.1
+          - pydantic==2.14.1
+          - SQLAlchemy==2.1.9
+          - passlib==1.9.6
+          - PyJWT==2.15.1
+          - prometheus_client==0.26.0
+          - redis==8.2.0
+          - types-passlib

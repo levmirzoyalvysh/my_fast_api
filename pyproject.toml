@@ -1,0 +1,32 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [".venv", "static", "_uvicorn_*.log"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF", "ASYNC"]
+ignore = [
+    "B008",  # Depends(...) в аргументах по умолчанию — это идиома FastAPI
+    "RUF001", "RUF002", "RUF003",  # кириллица в строках/комментариях — это русский текст, не «омоглифы»
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+check_untyped_defs = true
+warn_return_any = false
+
+[[tool.mypy.overrides]]
+module = [
+    "passlib.*",
+    "jwt.*",
+    "prometheus_fastapi_instrumentator.*",
+    "redis.*",
+    "psycopg.*",
+]
+ignore_missing_imports = true

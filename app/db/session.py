@@ -8,7 +8,6 @@ engine = create_engine(get_settings().DATABASE_URL)
 SessionLocal = sessionmaker(bind=engine)
 
 
-
 def get_db():
     db = SessionLocal()
     try:

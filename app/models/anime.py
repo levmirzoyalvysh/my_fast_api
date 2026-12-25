@@ -5,10 +5,8 @@ from app.models.base import Base
 
 
 class AnimeORM(Base):
-    __tablename__="anime"
+    __tablename__ = "anime"
 
     anime_name: Mapped[str] = mapped_column(String(255))
     category: Mapped[str] = mapped_column()
     watched: Mapped[bool] = mapped_column(default=False)
-    
-

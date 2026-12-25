@@ -1,8 +1,7 @@
-from sqlalchemy import select
 from uuid import UUID
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
-
-
 
 from app.models.films import FilmORM
 
@@ -34,6 +33,3 @@ class FilmRepository:
 
     def delete_film(self, film: FilmORM):
         self.db.delete(film)
-        
-
-

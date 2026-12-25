@@ -1,17 +1,17 @@
 from uuid import UUID
 
-from sqlalchemy.orm import Session
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.orm import Session
 
-from app.repositories.film import FilmRepository
-from app.models.films import FilmORM
-from app.schemas.films import FilmUpdateSchema , FilmCreateSchema
 from app.core.categories import CATEGORIES
+from app.models.films import FilmORM
+from app.repositories.film import FilmRepository
+from app.schemas.films import FilmCreateSchema, FilmUpdateSchema
+
 
 class FilmService:
-
-    def __init__(self, db:Session):
+    def __init__(self, db: Session):
         self.db = db
         self.film_repository = FilmRepository(db)
 
@@ -31,22 +31,19 @@ class FilmService:
         return result
 
     def add_film(self, payload: FilmCreateSchema):
-
         existing = self.film_repository.get_by_film_name(payload.film_name)
         if existing:
             raise HTTPException(status_code=409, detail="Film already exists")
 
-        new_film = self.film_repository.add_film(FilmORM(
-            film_name=payload.film_name,
-            category=payload.category,
-            watched=payload.watched
-        ))
+        new_film = self.film_repository.add_film(
+            FilmORM(film_name=payload.film_name, category=payload.category, watched=payload.watched)
+        )
 
         try:
             self.db.commit()
         except IntegrityError:
             self.db.rollback()
-            raise HTTPException(status_code=409, detail="Film already exists")
+            raise HTTPException(status_code=409, detail="Film already exists") from None
         except SQLAlchemyError:
             self.db.rollback()
             raise
@@ -66,7 +63,6 @@ class FilmService:
             self.db.rollback()
             raise
         return film
-        
 
     def delete_film(self, id: UUID):
         film = self.film_repository.get_film_by_id(id)
@@ -78,4 +74,4 @@ class FilmService:
         except SQLAlchemyError:
             self.db.rollback()
             raise
-        return {"messege":"deleted"}
+        return {"messege": "deleted"}

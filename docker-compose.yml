@@ -11,6 +11,11 @@ services:
         condition: service_healthy
     environment:
       - DATABASE_URL=postgresql+psycopg://user:pass@db:5432/dbname
+      - SECRET_KEY=change-me-in-production-long-random-string
+      - SECRET_KEY=os.os.getenv(
+            "SECRET_KEY",
+            "dev-secret-change-me",
+        )
 
   db:
     image: postgres:16
@@ -60,6 +65,12 @@ services:
       - GF_SECURITY_ADMIN_PASSWORD=admin
     volumes:
       - grafana_data:/var/lib/grafana
+
+  redis:
+    image: redis:7-alpine
+    container_name: my_redis
+    ports:
+      - "6379:6379"
 
 volumes:
   prometheus_data:

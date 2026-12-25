@@ -1,16 +1,12 @@
-
+from uuid import UUID
 
 from sqlalchemy import select
-from uuid import UUID
 from sqlalchemy.orm import Session
-
-
 
 from app.models.anime import AnimeORM
 
 
-
-class AnimeRepository():
+class AnimeRepository:
     def __init__(self, db: Session):
         self.db = db
 
@@ -34,8 +30,7 @@ class AnimeRepository():
         result = self.db.execute(stmt).scalar()
         return result
 
-
-    def create_anime(self, anime:AnimeORM):
+    def create_anime(self, anime: AnimeORM):
         self.db.add(anime)
         self.db.commit()
         return anime
